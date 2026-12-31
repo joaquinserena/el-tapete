@@ -588,6 +588,11 @@
   }
 
   // ----- sala de espera -----
+  const BOT_LEVELS = {
+    facil: { name: 'Fácil', text: 'Se piden a ojo, no recuerdan las cartas y se despistan.' },
+    medio: { name: 'Medio', text: 'Valoran bien la mano y cuentan las cartas que salen.' },
+    dificil: { name: 'Difícil', text: 'Deducen qué lleva cada uno y calculan la mejor jugada.' },
+  };
   function renderWaitingSeats() {
     const n = room.players.length;
     if (n < 2 || room.mySeat < 0) return;
@@ -600,6 +605,7 @@
     ov.classList.remove('hidden');
     const isHost = room.hostId === me.playerId;
     const n = room.players.length;
+    const bots = n - room.humans;
     const canStart = n >= room.min && n <= room.max;
     const need = room.min === room.max ? `Hacen falta ${room.min} jugadores` : `De ${room.min} a ${room.max} jugadores`;
     let settings = '';
@@ -611,40 +617,50 @@
         <div class="row">Juegos para ganar <select id="set-juegos" ${dis}>${[1, 2, 3].map((j) => `<option value="${j}" ${s.juegos == j ? 'selected' : ''}>${j}</option>`).join('')}</select></div>
         <div class="row">Baraja <select id="set-reyes" ${dis}><option value="8" ${s.ochoReyes ? 'selected' : ''}>8 reyes (treses = reyes, doses = ases)</option><option value="4" ${!s.ochoReyes ? 'selected' : ''}>4 reyes</option></select></div>`;
     } else {
-      const nn = Math.min(5, Math.max(3, n));
+      const nn = s.size;
       const max = Math.floor(40 / nn);
-      settings = `<p class="muted">Con ${nn} jugadores: indio, de 1 a ${max - 1} cartas, ${nn} subastas de ${max} cartas,
+      const seg = (name, opts, val) => `<div class="seg" role="group">${opts.map(([k, label, off]) => `<button data-${name}="${k}" class="${k === val ? 'sel' : ''}" aria-pressed="${k === val}" ${dis || (off ? 'disabled' : '')}>${label}</button>`).join('')}</div>`;
+      settings = `
+        <div class="row"><span class="opt-lbl">¿Cuántos jugáis?</span>${seg('size', [3, 4, 5].map((k) => [k, k, k < room.humans]), nn)}</div>
+        ${bots ? `<div class="row"><span class="opt-lbl">Nivel de los bots</span>${seg('nivel', Object.entries(BOT_LEVELS).map(([k, l]) => [k, l.name]), s.nivel)}</div>
+        <p class="muted">${BOT_LEVELS[s.nivel].text} Con bots en la mesa, la partida no cuenta para las estadísticas.</p>` : ''}
+        <p class="muted">Con ${nn} jugadores: indio, de 1 a ${max - 1} cartas, ${nn} subastas de ${max} cartas,
         de ${max - 1} a 1 e indio (${2 * max + nn} manos). Para repartir la primera se tiran cartas hasta que sale un rey.</p>`;
     }
     const teams = false;
-    ov.innerHTML = `<div class="dialog">
+    const scrolled = ov.querySelector('.dialog.waiting')?.scrollTop || 0;
+    ov.innerHTML = `<div class="dialog waiting">
       <h2>${esc(room.gameName)} · sala de espera</h2>
       <div class="muted">Código de la sala: <span class="code-box">${esc(room.id)}</span></div>
       <div class="waiting-list">${room.players.map((p, i) => `
         <div class="waiting-player">${avatarHtml(p.avatar, 'sm')}<b>${esc(p.name)}</b>
           ${p.id === room.hostId ? '<span class="host">anfitrión</span>' : ''}
+          ${p.bot ? `<span class="bot-tag">bot · ${BOT_LEVELS[s.nivel].name.toLowerCase()}</span>` : ''}
           ${teams ? `<span class="team">Pareja ${i % 2 === 0 ? 'A' : 'B'}</span>` : ''}
           ${!p.connected ? '<span class="muted">(desconectado)</span>' : ''}
           <span class="spacer"></span>
-          ${isHost && p.id !== me.playerId ? `<button class="btn ghost small" data-kick="${esc(p.id)}" style="color:#999">✕</button>` : ''}
+          ${isHost && !p.bot && p.id !== me.playerId ? `<button class="btn ghost small" data-kick="${esc(p.id)}" style="color:#999">✕</button>` : ''}
         </div>`).join('')}
-        ${Array.from({ length: Math.max(0, room.max - n) }, () => '<div class="waiting-player muted">· silla libre ·</div>').join('')}
+        ${Array.from({ length: room.game === 'pocha' ? 0 : Math.max(0, room.max - n) }, () => '<div class="waiting-player muted">· silla libre ·</div>').join('')}
       </div>
       ${room.game === 'mus' ? '<p class="muted">Al empezar se sortean las parejas: se tiran cartas y los dos primeros que saquen rey van juntos. Reparte la otra pareja.</p>' : ''}
       ${settings}
-      <p class="muted">${need}. ${isHost ? (canStart ? '¡Ya podéis empezar!' : 'Esperando a que se sienten…') : 'El anfitrión empezará la partida.'}</p>
-      <div class="row">
+      <p class="muted">${room.game === 'pocha' ? (bots ? `Cada persona que entre ocupará el sitio de un bot (${bots === 1 ? 'queda 1' : `quedan ${bots}`})` : 'Mesa completa, sin bots') : need}. ${isHost ? (canStart ? '¡Ya podéis empezar!' : 'Esperando a que se sienten…') : 'El anfitrión empezará la partida.'}</p>
+      <div class="row wait-actions">
         ${isHost ? `<button class="btn primary" id="btn-start" ${canStart ? '' : 'disabled'}>Empezar partida</button>
                     ${room.game === 'pocha' ? '<button class="btn light" id="btn-shuffle">Sortear asientos</button>' : ''}` : ''}
         <button class="btn light" id="btn-wait-leave">Salir</button>
       </div>
       ${room.lastSummary ? `<p class="muted">Última partida: 🏆 ${esc(room.lastSummary.winners.join(' y '))} — ${esc(room.lastSummary.detail)}</p>` : ''}
     </div>`;
+    ov.querySelector('.dialog').scrollTop = scrolled;
     if (isHost) {
       $('#btn-start').onclick = () => emit('startGame');
       if ($('#btn-shuffle')) $('#btn-shuffle').onclick = () => emit('shuffleSeats');
       $$('[data-kick]').forEach((b) => { b.onclick = () => emit('kick', { playerId: b.dataset.kick }); });
       const upd = (obj) => emit('updateSettings', obj);
+      $$('#overlay [data-size]').forEach((b) => { b.onclick = () => upd({ size: Number(b.dataset.size) }); });
+      $$('#overlay [data-nivel]').forEach((b) => { b.onclick = () => upd({ nivel: b.dataset.nivel }); });
       if (room.game === 'mus') {
         $('#set-puntos').onchange = (e) => upd({ puntos: Number(e.target.value) });
         $('#set-juegos').onchange = (e) => upd({ juegos: Number(e.target.value) });
@@ -987,7 +1003,7 @@
           <span class="spacer"></span><b>${r.score} pts</b></div>`).join('')}</div>`;
     }
     return `<div class="dialog"><h2>Fin de la partida</h2>${body}
-      <p class="muted">El resultado se ha guardado en las estadísticas.</p>
+      <p class="muted">${room.players.some((p) => p.bot) ? 'Con bots en la mesa, el resultado no cuenta para las estadísticas.' : 'El resultado se ha guardado en las estadísticas.'}</p>
       <div class="row"><button class="btn primary" id="btn-again">Otra partida</button><button class="btn light" id="btn-out">Volver al menú</button></div></div>`;
   }
 

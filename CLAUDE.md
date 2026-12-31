@@ -15,12 +15,17 @@ El usuario escribe en español: responde en español.
 - `server.js`: salas (una por juego en espera, código de 4 letras), anfitrión = primero en entrar,
   reconexión por `playerId` guardado en localStorage, estadísticas al acabar la partida, limpieza de salas vacías.
 - `src/mus.js`, `src/pocha.js`: motores con las normas de Fournier (nhfournier.es/como-jugar/mus y /pocha).
+- `src/pocha-bot.js`: bots de la pocha (`Thinker`: `step(ms)` piensa a ratos, `best()` da la jugada). Solo reciben
+  `infoFor`, lo que vería una persona en su sitio. `src/pocha-pesos.json` = bazas que vale cada carta; lo genera
+  `node tools/entrenar-bots.js` (repetir si cambian las normas de la pocha).
 - `src/storage.js`: `data/db.json` en local, o una fila JSONB en Postgres si hay `DATABASE_URL`.
 - `public/`: cliente sin build (index.html, style.css, cards.js con cartas SVG propias, app.js).
   Estética: tapete verde, cartas blancas, reverso rojo.
 
 ## Pruebas
-- `npm test`: 600 partidas simuladas con jugadas al azar.
+- `npm test`: 600 partidas simuladas con jugadas al azar y pruebas de los bots (legalidad, sin trampas, niveles).
+- `node tools/torneo-bots.js 100 dificil,medio,facil`: enfrenta niveles para medir cambios en los bots.
+- `TAPETE_BOT_MS=30`: los bots del servidor juegan casi al instante (pruebas en local).
 - `node test/bots.js <mus|pocha> <n> [url] [codigo]`: bots que se sientan y juegan.
   Con `BOT_AUTOSTART=1 BOT_DELAY=10` juegan una partida completa y muestran las estadísticas.
   No lances bots contra la web publicada: ensucian las estadísticas reales.
@@ -36,6 +41,10 @@ El usuario escribe en español: responde en español.
 - Pocha: el último en pedirse no puede hacer que la suma iguale las bazas. Al asistir hay que montar si se puede.
 - Pocha: el primer reparto se sortea tirando cartas desde alguien al azar hasta el primer rey (12). Reparte quien lo
   saca, empieza el de su derecha, y el reparto va rotando a la derecha.
+- Pocha con bots (en el mus no: siempre 4 personas): el anfitrión elige 3, 4 o 5 y el nivel (fácil, medio, difícil,
+  igual para todos). La mesa empieza llena de bots; quien entra ocupa el sitio de uno y, si se va, vuelve un bot.
+  Las partidas con algún bot no cuentan para las estadísticas.
+- Si no queda nadie conectado en una mesa, la partida se para y sigue cuando vuelve alguien.
 - Mus: sorteo de parejas con reyes (solo los 12): los dos primeros con rey van juntos (asientos 1 y 3), reparte la
   otra pareja (asiento 0) y el primero que sacó rey es mano. Sin señas. A 40 piedras, 3 juegos, 8 reyes por defecto.
 - "Derecha" = asiento siguiente; en pantalla el siguiente se dibuja a tu derecha (sentido antihorario).

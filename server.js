@@ -7,6 +7,7 @@ const { Server } = require('socket.io');
 const { Storage } = require('./src/storage');
 const { Mus, musDraw } = require('./src/mus');
 const { Pocha } = require('./src/pocha');
+const { LEVELS, Thinker, infoFor } = require('./src/pocha-bot');
 
 const PORT = process.env.PORT || 3000;
 const app = express();
@@ -29,7 +30,7 @@ app.get('/api/players', (req, res) => {
 
 const GAMES = {
   mus: { name: 'Mus', min: 4, max: 4, Engine: Mus, defaults: { puntos: 40, juegos: 3, ochoReyes: true } },
-  pocha: { name: 'Pocha', min: 3, max: 5, Engine: Pocha, defaults: {} },
+  pocha: { name: 'Pocha', min: 3, max: 5, Engine: Pocha, defaults: { size: 4, nivel: 'medio' } },
 };
 
 const rooms = new Map(); // id -> room
@@ -53,6 +54,34 @@ function createRoom(game) {
   return room;
 }
 
+// ---------- bots (solo en la pocha) ----------
+const BOTS = [
+  { name: 'Curro', avatar: '🤖|#2980b9' }, { name: 'Pepa', avatar: '🤖|#e84393' },
+  { name: 'Manolo', avatar: '🤖|#27ae60' }, { name: 'Lola', avatar: '🤖|#e67e22' },
+  { name: 'Paquita', avatar: '🤖|#8e44ad' }, { name: 'Benito', avatar: '🤖|#c0392b' },
+  { name: 'Chelo', avatar: '🤖|#16a085' }, { name: 'Ramiro', avatar: '🤖|#2c3e50' },
+];
+const humansOf = (room) => room.players.filter((p) => !p.bot);
+// Sillas para personas: en la pocha, las que haya elegido el anfitrión
+const capacityOf = (room) => (room.game === 'pocha' ? room.settings.size : GAMES[room.game].max);
+
+// En la sala de espera los bots ocupan las sillas libres: sobran si entra gente y vuelven si se va
+function fillBots(room) {
+  if (room.game !== 'pocha' || room.status !== 'waiting') return;
+  const size = capacityOf(room);
+  for (let i = room.players.length - 1; i >= 0 && room.players.length > size; i--) {
+    if (room.players[i].bot) room.players.splice(i, 1);
+  }
+  const key = (n) => n.trim().toLowerCase();
+  // Un bot no puede llamarse como alguien de la mesa
+  const names = new Set(humansOf(room).map((p) => key(p.name)));
+  room.players = room.players.filter((p) => !p.bot || !names.has(key(p.name)));
+  while (room.players.length < size) {
+    const free = BOTS.find((b) => !room.players.some((p) => key(p.name) === key(b.name)));
+    room.players.push({ id: `bot-${crypto.randomUUID()}`, bot: true, ...free });
+  }
+}
+
 const isConnected = (pid) => (sessions.get(pid)?.sockets.size || 0) > 0;
 const seatOf = (room, pid) => room.players.findIndex((p) => p.id === pid);
 
@@ -64,10 +93,11 @@ function roomView(room, pid) {
     gameName: GAMES[room.game].name,
     min: GAMES[room.game].min,
     max: GAMES[room.game].max,
+    humans: humansOf(room).length,
     hostId: room.hostId,
     status: room.status,
     settings: room.settings,
-    players: room.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, connected: isConnected(p.id) })),
+    players: room.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, bot: !!p.bot, connected: !!p.bot || isConnected(p.id) })),
     mySeat: seat,
     view: room.engine ? room.engine.viewFor(seat) : null,
     timer: room.timer && room.status === 'playing'
@@ -90,8 +120,8 @@ function broadcastRoom(room) {
 
 function lobbyData() {
   return [...rooms.values()].map((r) => ({
-    id: r.id, game: r.game, status: r.status, count: r.players.length,
-    players: r.players.map((p) => ({ name: p.name, avatar: p.avatar })),
+    id: r.id, game: r.game, status: r.status, count: humansOf(r).length,
+    players: humansOf(r).map((p) => ({ name: p.name, avatar: p.avatar })),
   }));
 }
 function broadcastLobby() { io.emit('lobby', lobbyData()); }
@@ -123,11 +153,13 @@ function leaveRoom(pid) {
     return;
   }
   room.players = room.players.filter((p) => p.id !== pid);
-  if (room.hostId === pid) room.hostId = room.players[0]?.id || null;
-  if (room.players.length === 0) {
+  const humans = humansOf(room);
+  if (room.hostId === pid) room.hostId = humans[0]?.id || null;
+  if (humans.length === 0) {
     stopTimers(room);
-      rooms.delete(room.id);
+    rooms.delete(room.id);
   } else {
+    fillBots(room);
     systemMsg(room, `${s.name} ha salido de la sala`);
     broadcastRoom(room);
   }
@@ -139,20 +171,35 @@ function joinRoom(pid, room) {
   if (s.roomId && s.roomId !== room.id) leaveRoom(pid);
   if (seatOf(room, pid) < 0) {
     if (room.status !== 'waiting') throw new Error('La partida ya ha empezado');
-    if (room.players.length >= GAMES[room.game].max) throw new Error('La sala está llena');
-    room.players.push({ id: pid, name: s.name, avatar: s.avatar });
+    if (humansOf(room).length >= capacityOf(room)) {
+      throw new Error(capacityOf(room) < GAMES[room.game].max
+        ? `La mesa es de ${capacityOf(room)} y está completa. El anfitrión puede ampliarla`
+        : 'La sala está llena');
+    }
+    // Quien llega se sienta en la silla de un bot
+    const me = { id: pid, name: s.name, avatar: s.avatar };
+    const seat = room.players.findIndex((p) => p.bot);
+    if (seat >= 0) room.players[seat] = me; else room.players.push(me);
+    fillBots(room);
     if (!room.hostId) room.hostId = pid;
     systemMsg(room, `${s.name} se ha sentado a la mesa`);
   }
   s.roomId = room.id;
-  broadcastRoom(room);
+  if (room.status === 'playing') afterAction(room); // la reanuda si estaba parada
+  else broadcastRoom(room);
   broadcastLobby();
 }
 
 function afterAction(room) {
   const eng = room.engine;
   if (!eng) return;
-  // Los desconectados no bloquean el paso a la siguiente mano
+  // Si no queda nadie conectado en la mesa, la partida espera (hello la reanuda al volver)
+  if (room.status === 'playing' && !eng.isFinished()
+    && !room.players.some((p) => isConnected(p.id) && sessions.get(p.id).roomId === room.id)) {
+    stopTimers(room);
+    return;
+  }
+  // Los desconectados y los bots no bloquean el paso a la siguiente mano
   const away = room.players.map((p, i) => (isConnected(p.id) ? -1 : i)).filter((i) => i >= 0);
   if (away.length) eng.forceReady(away);
   if (eng.isFinished() && room.status === 'playing') finishMatch(room);
@@ -166,7 +213,43 @@ function afterAction(room) {
     }, d);
   }
   scheduleTurnTimer(room);
+  scheduleBot(room);
   broadcastRoom(room);
+}
+
+// Turno de un bot: piensa a ratos cortos (para no frenar las demás mesas) y juega con un ritmo natural
+function scheduleBot(room) {
+  const eng = room.engine;
+  const seat = eng.turn;
+  const isBot = room.status === 'playing' && seat !== null && room.players[seat]?.bot;
+  const key = isBot ? `${eng.phase}|${seat}|${room.actionCount || 0}` : null;
+  if (key === room.botKey) return;
+  clearTimeout(room.botTimer);
+  room.botKey = key;
+  if (!key) return;
+  const pace = Number(process.env.TAPETE_BOT_MS) || 700 + Math.random() * 600;
+  const start = Date.now();
+  let thinker = null;
+  const work = () => {
+    if (room.botKey !== key || room.engine !== eng) return;
+    try {
+      thinker ||= new Thinker(infoFor(eng, seat), room.settings.nivel);
+      if (!thinker.done && Date.now() - start < pace) {
+        thinker.step(8);
+        room.botTimer = setTimeout(work, 15);
+        return;
+      }
+      const left = pace - (Date.now() - start);
+      if (left > 0) { room.botTimer = setTimeout(work, left); return; }
+      eng.act(seat, thinker.best());
+    } catch (e) {
+      console.error('Error de un bot:', e);
+      eng.autoAct(seat); // que la partida no se pare
+    }
+    room.actionCount = (room.actionCount || 0) + 1;
+    afterAction(room);
+  };
+  room.botTimer = setTimeout(work, 15);
 }
 
 // Tiempo máximo para decidir: si se acaba, el servidor juega por ti (paso, no quiero, la carta más baja...)
@@ -198,6 +281,8 @@ function scheduleTurnTimer(room) {
 function stopTimers(room) {
   clearTimeout(room.tickTimer);
   clearTimeout(room.turnTimer);
+  clearTimeout(room.botTimer);
+  room.botKey = null;
   room.tickTimer = null;
   room.turnTimer = null;
   room.timer = null;
@@ -214,6 +299,16 @@ function finishMatch(room) {
   room.status = 'finished';
   const sum = room.engine.summary();
   const names = room.players.map((p) => p.name);
+  if (room.players.some((p) => p.bot)) {
+    // Las partidas con bots no cuentan para las estadísticas
+    room.lastSummary = {
+      game: room.game, date: Date.now(), winners: sum.winners.map((s) => names[s]), bots: true,
+      detail: sum.ranking.map((r) => `${names[r.seat]} ${r.score}`).join(' · '),
+    };
+    systemMsg(room, `Fin de la partida. Gana: ${room.lastSummary.winners.join(' y ')}`);
+    broadcastLobby();
+    return;
+  }
   const profiles = room.players.map((p) => storage.upsertProfile(p.name, p.avatar));
   let detail = '';
   if (room.game === 'mus') {
@@ -297,9 +392,10 @@ io.on('connection', (socket) => {
     const room = s.roomId && rooms.get(s.roomId);
     if (room) {
       const p = room.players.find((x) => x.id === playerId);
-      if (p && room.status !== 'playing') { p.name = name; p.avatar = avatar; }
+      if (p && room.status !== 'playing') { p.name = name; p.avatar = avatar; fillBots(room); }
       socket.join(room.id);
-      broadcastRoom(room);
+      if (room.status === 'playing') afterAction(room); // la reanuda si estaba parada
+      else broadcastRoom(room);
     } else {
       s.roomId = null;
     }
@@ -315,7 +411,7 @@ io.on('connection', (socket) => {
       if (!room) throw new Error('No existe esa sala');
     } else {
       if (!GAMES[game]) throw new Error('Juego desconocido');
-      room = [...rooms.values()].find((r) => r.game === game && r.status === 'waiting' && r.players.length < GAMES[game].max);
+      room = [...rooms.values()].find((r) => r.game === game && r.status === 'waiting' && humansOf(r).length < capacityOf(r));
       if (!room) room = createRoom(game);
     }
     joinRoom(pidOf(), room);
@@ -349,7 +445,17 @@ io.on('connection', (socket) => {
   socket.on('updateSettings', wrap((settings) => {
     const room = hostRoom();
     if (room.status === 'playing') throw new Error('La partida ya ha empezado');
-    room.settings = { ...room.settings, ...settings };
+    if (room.game === 'pocha') {
+      const size = settings.size ?? room.settings.size;
+      const nivel = settings.nivel ?? room.settings.nivel;
+      if (![3, 4, 5].includes(size)) throw new Error('La pocha se juega con 3, 4 o 5');
+      if (!LEVELS.includes(nivel)) throw new Error('Nivel no válido');
+      if (size < humansOf(room).length) throw new Error(`Ya sois ${humansOf(room).length} en la mesa`);
+      room.settings = { size, nivel };
+      fillBots(room);
+    } else {
+      room.settings = { ...room.settings, ...settings };
+    }
     broadcastRoom(room);
   }));
 
@@ -368,8 +474,10 @@ io.on('connection', (socket) => {
     const room = hostRoom();
     if (room.status === 'playing') throw new Error('No se puede echar a nadie en mitad de la partida');
     if (playerId === pidOf()) throw new Error('No puedes echarte a ti mismo');
+    if (room.players.some((p) => p.id === playerId && p.bot)) throw new Error('Los bots se van solos cuando entra gente');
     const s = sessions.get(playerId);
     room.players = room.players.filter((p) => p.id !== playerId);
+    fillBots(room);
     if (s && s.roomId === room.id) { s.roomId = null; emitTo(playerId, 'kicked', {}); }
     broadcastRoom(room);
     broadcastLobby();
@@ -410,6 +518,7 @@ io.on('connection', (socket) => {
     // Quien ya no está, sale de la sala
     room.players = room.players.filter((p) => sessions.get(p.id)?.roomId === room.id);
     if (!room.players.some((p) => p.id === room.hostId)) room.hostId = room.players[0]?.id || null;
+    fillBots(room);
     broadcastRoom(room);
     broadcastLobby();
   }));
@@ -420,6 +529,7 @@ io.on('connection', (socket) => {
     room.status = 'waiting';
     room.engine = null;
     room.players = room.players.filter((p) => sessions.get(p.id)?.roomId === room.id);
+    fillBots(room);
     broadcastRoom(room);
     broadcastLobby();
   }));

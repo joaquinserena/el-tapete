@@ -10,6 +10,9 @@ desde el ordenador o el móvil, sin instalar nada: solo hay que abrir un enlace.
 - Cada amigo abre la **misma dirección web** en su navegador, pone su nombre y elige avatar.
 - Elige juego → entra en la mesa de ese juego. El primero que se sienta es el **anfitrión**:
   elige las opciones y pulsa **Empezar partida** cuando estén todos.
+- En la **pocha**, el anfitrión elige si se juega de 3, 4 o 5 y las sillas libres las ocupan **bots**
+  (fácil, medio o difícil). Cada persona que entra se sienta en el sitio de un bot.
+  Las partidas con bots no cuentan para las estadísticas. Al mus se juega siempre entre 4 personas.
 - Si alguien se desconecta (se le va el WiFi, cierra el móvil…), su silla se guarda: al volver a
   abrir la web vuelve directamente a la mesa.
 - Al acabar cada partida se guardan victorias y partidas jugadas, más estadísticas propias de cada juego.
@@ -23,7 +26,8 @@ npm start
 
 Abre http://localhost:3000 (puedes abrir varias pestañas en modo incógnito para simular jugadores).
 
-`npm test` simula cientos de partidas aleatorias para comprobar que los motores no fallan.
+`npm test` simula cientos de partidas aleatorias para comprobar que los motores no fallan,
+y comprueba que los bots juegan legal, no ven cartas ajenas y que cada nivel gana al anterior.
 
 ## Jugar online con amigos
 
@@ -61,5 +65,6 @@ Lo que hay que saber del plan gratuito de Render:
 
 - `server.js` — servidor web, salas, anfitrión, reconexiones, estadísticas.
 - `src/mus.js`, `src/pocha.js` — normas de cada juego (según las normas de Fournier).
+- `src/pocha-bot.js`, `src/pocha-pesos.json` — los bots de la pocha y lo que vale cada carta.
 - `src/storage.js` — guardado en `data/db.json` o en Postgres si existe `DATABASE_URL`.
 - `public/` — la web (pantalla de entrada, menú, estadísticas y tapete).

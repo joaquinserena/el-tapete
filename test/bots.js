@@ -4,26 +4,30 @@ const { io } = require('socket.io-client');
 
 const [game = 'mus', nStr = '3', url = 'http://localhost:3000', code] = process.argv.slice(2);
 const N = Number(nStr);
-const NAMES = ['Bot Paco', 'Bot Lola', 'Bot Manolo', 'Bot Carmen'];
-const AV = ['🤖|#2980b9', '🐸|#27ae60', '🐷|#e84393', '🦉|#8e44ad'];
+const NAMES = ['Bot Paco', 'Bot Lola', 'Bot Manolo', 'Bot Carmen', 'Bot Pili'];
+const AV = ['🤖|#2980b9', '🐸|#27ae60', '🐷|#e84393', '🦉|#8e44ad', '🐻|#c0392b'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 for (let i = 0; i < N; i++) {
   const s = io(url);
   const playerId = `bot-${game}-${i}-${process.env.BOT_TAG || 'x'}-xxxxxxxx`;
   let busy = false;
-  s.on('connect', () => {
+  // Entran de uno en uno para que el primero pueda ajustar el tamaño de la mesa
+  s.on('connect', () => setTimeout(() => {
     s.emit('hello', { playerId, name: NAMES[i], avatar: AV[i] }, (h) => {
       if (h.roomId) { console.log(NAMES[i], 'back to', h.roomId); return; }
       s.emit('joinGame', code ? { roomId: code } : { game }, (r) => console.log(NAMES[i], 'joined', r));
     });
-  });
+  }, i * 300));
   let latest = null;
   s.on('room', (room) => {
     latest = room;
+    // En la pocha, la mesa se ajusta a los que se sientan (así el servidor no pone los suyos)
+    const host = process.env.BOT_AUTOSTART && room.status === 'waiting' && room.hostId === playerId;
+    if (host && game === 'pocha' && N >= 3 && room.settings.size !== N) return void s.emit('updateSettings', { size: N });
     // Si el bot es anfitrión y la mesa está completa, empieza solo (útil para pruebas)
-    if (process.env.BOT_AUTOSTART && room.status === 'waiting' && room.hostId === playerId && room.players.length === N) {
-      s.emit('updateSettings', game === 'mus' ? { puntos: 30, juegos: 1 } : { modo: 'corta' }, () => s.emit('startGame', {}, () => {}));
+    if (host && room.humans === N) {
+      s.emit('updateSettings', game === 'mus' ? { puntos: 30, juegos: 1 } : {}, () => s.emit('startGame', {}, () => {}));
     }
     if (process.env.BOT_AUTOSTART && room.status === 'finished' && i === 0) {
       s.emit('getStats', {}, (r) => { console.log('STATS', JSON.stringify(r.matches[0]), JSON.stringify(r.profiles.map((p) => [p.name, p.stats[game].partidas, p.stats[game].victorias]))); process.exit(0); });

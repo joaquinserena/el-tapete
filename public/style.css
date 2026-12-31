@@ -387,10 +387,20 @@ body.chat-docked #chat-panel [data-close] { display: none; }
 .dialog h2 { margin: 0 0 6px; font-family: Georgia, serif; color: var(--felt); }
 .dialog .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
 .dialog select { padding: 6px 8px; border-radius: 6px; font: inherit; }
+/* Los botones de la sala de espera siempre a la vista, aunque haya que deslizar */
+.dialog .wait-actions { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 10px 20px 16px; background: var(--paper); }
 .waiting-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .waiting-player { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .waiting-player .host { font-size: .75rem; background: var(--gold); padding: 1px 8px; border-radius: 10px; font-weight: 700; }
 .waiting-player .team { font-size: .75rem; background: var(--felt); color: #fff; padding: 1px 8px; border-radius: 10px; }
+.waiting-player .bot-tag { font-size: .75rem; background: #e4e9e7; color: var(--felt-dark); padding: 1px 8px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
+.dialog .opt-lbl { min-width: 130px; font-weight: 600; }
+.seg { display: inline-flex; border: 2px solid var(--felt); border-radius: 8px; overflow: hidden; }
+.seg button { border: none; background: #fff; color: var(--felt-dark); padding: 9px 16px; font-weight: 600; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--felt); }
+.seg button.sel { background: var(--felt); color: #fff; }
+.seg button:disabled { cursor: default; }
+.seg button:disabled:not(.sel) { color: #a9b3b0; }
 .waiting-player .spacer { flex: 1; }
 .code-box { font-size: 1.6rem; font-weight: 800; letter-spacing: .25em; color: var(--felt); }
 .muted { color: #777; font-size: .9rem; }

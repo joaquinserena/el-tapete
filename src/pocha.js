@@ -77,6 +77,7 @@ class Pocha {
     this.bids = Array(this.n).fill(null);
     this.tricks = Array(this.n).fill(0);
     this.trick = [];
+    this.played = []; // todas las cartas jugadas en la mano, en orden (la memoria de los bots)
     this.lastTrick = null;
     this.trickDone = null;
     this.ready = new Set();
@@ -313,6 +314,7 @@ class Pocha {
     if (!card) throw new Error('No puedes jugar esa carta (hay que asistir, montar o fallar)');
     this.hands[seat] = this.hands[seat].filter((c) => c.id !== cardId);
     this.trick.push({ seat, card });
+    this.played.push({ seat, card });
     if (this.trick.length === this.n) {
       const w = this.currentWinner(this.trick).seat;
       this.trickDone = { cards: this.trick, winner: w };
