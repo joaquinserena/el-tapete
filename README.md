@@ -12,9 +12,9 @@ desde el ordenador o el móvil, sin instalar nada: solo hay que abrir un enlace.
   elige las opciones y pulsa **Empezar partida** cuando estén todos.
 - En la **pocha**, el anfitrión elige si se juega de 3, 4 o 5 y las sillas libres las ocupan **bots**
   (fácil, medio o difícil). Cada persona que entra se sienta en el sitio de un bot.
-  Las partidas con bots no cuentan para las estadísticas. Al mus se juega siempre entre 4 personas.
+  Las partidas que empiezan con bots no cuentan para las estadísticas. Al mus se juega siempre entre 4 personas.
 - En la pocha se puede **abandonar**: un bot difícil sigue con tus puntos (si no queda ninguna otra persona,
-  la partida se acaba). Si los demás son todos bots, también se puede **pausar**.
+  la partida se acaba). Cuenta en las estadísticas de los que se quedan, no en las tuyas. Si los demás son todos bots, también se puede **pausar**.
 - Si alguien se desconecta (se le va el WiFi, cierra el móvil…), su silla se guarda: al volver a
   abrir la web vuelve directamente a la mesa.
 - Al acabar cada partida se guardan victorias y partidas jugadas, más estadísticas propias de cada juego.

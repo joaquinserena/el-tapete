@@ -44,9 +44,10 @@ El usuario escribe en español: responde en español.
   saca, empieza el de su derecha, y el reparto va rotando a la derecha.
 - Pocha con bots (en el mus no: siempre 4 personas): el anfitrión elige 3, 4 o 5 y el nivel (fácil, medio, difícil,
   igual para todos). La mesa empieza llena de bots; quien entra ocupa el sitio de uno y, si se va, vuelve un bot.
-  Las partidas con algún bot no cuentan para las estadísticas.
+  Las partidas que empiezan con algún bot no cuentan para las estadísticas.
 - Pocha, pausa: solo si los demás son todos bots. Abandonar: si eras la única persona, la partida se acaba sin
-  estadísticas; si quedan más, un bot difícil sigue en tu sitio con tus puntos (y la partida ya no cuenta).
+  estadísticas; si quedan más, un bot difícil sigue en tu sitio con tus puntos y la partida
+  cuenta para los que se quedan, pero no para quien abandona (ni victoria ni derrota).
 - Al acabar cada mano de la pocha, la tabla va del que más puntos lleva al que menos.
 - Si no queda nadie conectado en una mesa, la partida se para y sigue cuando vuelve alguien.
 - Mus: sorteo de parejas con reyes (solo los 12): los dos primeros con rey van juntos (asientos 1 y 3), reparte la

@@ -100,6 +100,7 @@ function roomView(room, pid) {
     hostId: room.hostId,
     status: room.status,
     paused: !!room.paused,
+    counts: !room.botsAtStart, // si cuenta para las estadísticas
     settings: room.settings,
     players: room.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, bot: !!p.bot, connected: !!p.bot || isConnected(p.id) })),
     mySeat: seat,
@@ -303,9 +304,9 @@ function bump(map, key, won) {
 function finishMatch(room) {
   room.status = 'finished';
   const sum = room.engine.summary();
-  const names = room.players.map((p) => p.name);
-  if (room.players.some((p) => p.bot)) {
-    // Las partidas con bots no cuentan para las estadísticas
+  const names = room.players.map((p) => (p.bot ? `${p.name} (bot)` : p.name));
+  if (room.botsAtStart) {
+    // Las partidas que empiezan con bots no cuentan para las estadísticas
     room.lastSummary = {
       game: room.game, date: Date.now(), winners: sum.winners.map((s) => names[s]), bots: true,
       detail: sum.ranking.map((r) => `${names[r.seat]} ${r.score}`).join(' · '),
@@ -314,7 +315,8 @@ function finishMatch(room) {
     broadcastLobby();
     return;
   }
-  const profiles = room.players.map((p) => storage.upsertProfile(p.name, p.avatar));
+  // Si alguien abandonó, su bot no tiene perfil: la partida cuenta solo para los que se quedaron
+  const profiles = room.players.map((p) => (p.bot ? null : storage.upsertProfile(p.name, p.avatar)));
   let detail = '';
   if (room.game === 'mus') {
     profiles.forEach((pr, s) => {
@@ -335,6 +337,7 @@ function finishMatch(room) {
     const rankOf = {};
     sum.ranking.forEach((r, pos) => { rankOf[r.seat] = pos; });
     profiles.forEach((pr, s) => {
+      if (!pr) return;
       const st = pr.stats.pocha;
       const ps = sum.perSeat[s];
       st.partidas++;
@@ -349,14 +352,14 @@ function finishMatch(room) {
       st.mejorRacha = Math.max(st.mejorRacha, ps.mejorRacha);
       st.subastas += ps.subastas;
       st.subastasCumplidas += ps.subastasCumplidas;
-      names.forEach((n, o) => { if (o !== s) bump(st.rivales, n, rankOf[s] < rankOf[o]); });
+      names.forEach((n, o) => { if (o !== s && profiles[o]) bump(st.rivales, n, rankOf[s] < rankOf[o]); });
     });
     detail = sum.ranking.map((r) => `${names[r.seat]} ${r.score}`).join(' · ');
   }
   const match = {
     game: room.game,
     date: Date.now(),
-    players: room.players.map((p) => ({ name: p.name, avatar: p.avatar })),
+    players: room.players.map((p, s) => ({ name: names[s], avatar: p.avatar })),
     winners: sum.winners.map((s) => names[s]),
     detail,
   };
@@ -509,6 +512,7 @@ io.on('connection', (socket) => {
     if (room.game === 'pocha' && process.env.TAPETE_DEBUG_HAND) room.engine.handIndex = Number(process.env.TAPETE_DEBUG_HAND);
     room.status = 'playing';
     room.paused = false;
+    room.botsAtStart = room.players.some((p) => p.bot);
     room.lastSummary = null;
     systemMsg(room, '¡Empieza la partida!');
     broadcastLobby();

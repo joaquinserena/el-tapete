@@ -392,7 +392,7 @@
   async function abandon() {
     const msg = room.humans === 1
       ? '¿Abandonar? Eres la única persona de la mesa, así que la partida se acaba.'
-      : '¿Abandonar? Un bot difícil seguirá con tus puntos y no podrás volver a esta partida. Con un bot en la mesa, no contará para las estadísticas.';
+      : '¿Abandonar? Un bot difícil seguirá con tus puntos y no podrás volver a esta partida.' + (room.counts ? ' Contará para las estadísticas de los demás, pero no para las tuyas.' : '');
     if (!confirm(msg)) return;
     const res = await emit('abandon');
     if (!res.ok) return;
@@ -1055,7 +1055,7 @@
           <span class="spacer"></span><b>${r.score} pts</b></div>`).join('')}</div>`;
     }
     return `<div class="dialog"><h2>Fin de la partida</h2>${body}
-      <p class="muted">${room.players.some((p) => p.bot) ? 'Con bots en la mesa, el resultado no cuenta para las estadísticas.' : 'El resultado se ha guardado en las estadísticas.'}</p>
+      <p class="muted">${room.counts ? 'El resultado se ha guardado en las estadísticas.' : 'La partida empezó con bots: el resultado no cuenta para las estadísticas.'}</p>
       <div class="row"><button class="btn primary" id="btn-again">Otra partida</button><button class="btn light" id="btn-out">Volver al menú</button></div></div>`;
   }
 
