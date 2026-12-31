@@ -1,7 +1,7 @@
 // Simula muchas partidas con jugadas aleatorias para detectar errores en los motores
 const assert = require('assert');
 const { Mus } = require('../src/mus');
-const { Pocha } = require('../src/pocha');
+const { Pocha, POWER } = require('../src/pocha');
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'J' + i }));
@@ -164,6 +164,19 @@ function pochaChecks() {
   assert.strictEqual(desc(new Pocha(players(4), {})), 'I,1,2,3,4,5,6,7,8,9,S,S,S,S,9,8,7,6,5,4,3,2,1,I');
   assert.strictEqual(desc(new Pocha(players(5), {})), 'I,1,2,3,4,5,6,7,S,S,S,S,S,7,6,5,4,3,2,1,I');
   assert.strictEqual(new Pocha(players(3), {}).max, 13);
+  // Orden de las cartas: el tres vale más que el rey y menos que el as
+  const o = [1, 3, 12, 11, 10, 7, 6, 5, 4, 2];
+  assert.deepStrictEqual(o.slice().sort((x, y) => POWER[y] - POWER[x]), o);
+  const w = new Pocha(players(3), {});
+  w.trump = 'bastos';
+  const oro = (r, seat) => ({ seat, card: { s: 'oros', r } });
+  assert.strictEqual(w.currentWinner([oro(12, 0), oro(3, 1), oro(11, 2)]).seat, 1);
+  assert.strictEqual(w.currentWinner([oro(3, 0), oro(1, 1), oro(12, 2)]).seat, 1);
+  // 15 s para pedirse, 10 s para lo demás
+  w.phase = 'bidding'; w.turn = 0;
+  assert.strictEqual(w.timerInfo().ms, 15000);
+  w.phase = 'playing';
+  assert.strictEqual(w.timerInfo().ms, 10000);
 
   // Subasta: mínimo = mitad de las bazas; si nadie puja dos veces, baja el mínimo
   // y el primero que se pide el nuevo mínimo se lo queda

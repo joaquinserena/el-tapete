@@ -6,8 +6,8 @@
 // Turno: el mano es el de la derecha del que reparte (asiento siguiente) y siempre sale él.
 const { makeDeck, shuffle, SUITS } = require('./cards');
 
-// Orden de las cartas: as, rey, caballo, sota, 7, 6, 5, 4, 3, 2
-const POWER = { 1: 10, 12: 9, 11: 8, 10: 7, 7: 6, 6: 5, 5: 4, 4: 3, 3: 2, 2: 1 };
+// Orden de las cartas: as, tres, rey, caballo, sota, 7, 6, 5, 4, 2
+const POWER = { 1: 10, 3: 9, 12: 8, 11: 7, 10: 6, 7: 5, 6: 4, 5: 3, 4: 2, 2: 1 };
 const SUIT_ORDER = { oros: 0, copas: 1, espadas: 2, bastos: 3 };
 
 function sortHand(hand, trump) {
@@ -414,7 +414,8 @@ class Pocha {
 
   // ---------- tiempo máximo por decisión ----------
   timerInfo() {
-    if (['auction', 'chooseTrump', 'bidding', 'playing'].includes(this.phase)) return { seats: [this.turn], ms: 10000 };
+    if (['auction', 'bidding'].includes(this.phase)) return { seats: [this.turn], ms: 15000 }; // cuántas pedirse
+    if (['chooseTrump', 'playing'].includes(this.phase)) return { seats: [this.turn], ms: 10000 };
     if (this.phase === 'handEnd') {
       return { seats: Array.from({ length: this.n }, (_, i) => i).filter((s) => !this.ready.has(s)), ms: 25000 };
     }

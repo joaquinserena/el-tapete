@@ -13,6 +13,8 @@ desde el ordenador o el móvil, sin instalar nada: solo hay que abrir un enlace.
 - En la **pocha**, el anfitrión elige si se juega de 3, 4 o 5 y las sillas libres las ocupan **bots**
   (fácil, medio o difícil). Cada persona que entra se sienta en el sitio de un bot.
   Las partidas con bots no cuentan para las estadísticas. Al mus se juega siempre entre 4 personas.
+- En la pocha se puede **abandonar**: un bot difícil sigue con tus puntos (si no queda ninguna otra persona,
+  la partida se acaba). Si los demás son todos bots, también se puede **pausar**.
 - Si alguien se desconecta (se le va el WiFi, cierra el móvil…), su silla se guarda: al volver a
   abrir la web vuelve directamente a la mesa.
 - Al acabar cada partida se guardan victorias y partidas jugadas, más estadísticas propias de cada juego.
@@ -68,3 +70,8 @@ Lo que hay que saber del plan gratuito de Render:
 - `src/pocha-bot.js`, `src/pocha-pesos.json` — los bots de la pocha y lo que vale cada carta.
 - `src/storage.js` — guardado en `data/db.json` o en Postgres si existe `DATABASE_URL`.
 - `public/` — la web (pantalla de entrada, menú, estadísticas y tapete).
+
+## Créditos
+
+Cartas: [Baraja española completa](https://commons.wikimedia.org/wiki/File:Baraja_espa%C3%B1ola_completa.png), de
+Basquetteur, recortadas y sin ochos ni nueves. Licencia [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.es).

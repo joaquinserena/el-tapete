@@ -19,7 +19,7 @@ El usuario escribe en español: responde en español.
   `infoFor`, lo que vería una persona en su sitio. `src/pocha-pesos.json` = bazas que vale cada carta; lo genera
   `node tools/entrenar-bots.js` (repetir si cambian las normas de la pocha).
 - `src/storage.js`: `data/db.json` en local, o una fila JSONB en Postgres si hay `DATABASE_URL`.
-- `public/`: cliente sin build (index.html, style.css, cards.js con cartas SVG propias, app.js).
+- `public/`: cliente sin build (index.html, style.css, cards.js, app.js) e `img/baraja.webp` (hoja con las 40 cartas).
   Estética: tapete verde, cartas blancas, reverso rojo.
 
 ## Pruebas
@@ -38,20 +38,25 @@ El usuario escribe en español: responde en español.
   queda fuera) hasta que solo queda uno. Si nadie puja: se reparte otra vez; si vuelve a pasar, baja el mínimo en 1
   y el primero que se pida ese mínimo se lo queda (no se puede pedir más). El ganador elige triunfo; luego los demás
   se piden como siempre y todos puntúan. Siempre sale el mano (derecha del que reparte).
+- Pocha, orden de las cartas: 1, 3, 12, 11, 10, 7, 6, 5, 4, 2 (el tres, entre el rey y el as).
 - Pocha: el último en pedirse no puede hacer que la suma iguale las bazas. Al asistir hay que montar si se puede.
 - Pocha: el primer reparto se sortea tirando cartas desde alguien al azar hasta el primer rey (12). Reparte quien lo
   saca, empieza el de su derecha, y el reparto va rotando a la derecha.
 - Pocha con bots (en el mus no: siempre 4 personas): el anfitrión elige 3, 4 o 5 y el nivel (fácil, medio, difícil,
   igual para todos). La mesa empieza llena de bots; quien entra ocupa el sitio de uno y, si se va, vuelve un bot.
   Las partidas con algún bot no cuentan para las estadísticas.
+- Pocha, pausa: solo si los demás son todos bots. Abandonar: si eras la única persona, la partida se acaba sin
+  estadísticas; si quedan más, un bot difícil sigue en tu sitio con tus puntos (y la partida ya no cuenta).
+- Al acabar cada mano de la pocha, la tabla va del que más puntos lleva al que menos.
 - Si no queda nadie conectado en una mesa, la partida se para y sigue cuando vuelve alguien.
 - Mus: sorteo de parejas con reyes (solo los 12): los dos primeros con rey van juntos (asientos 1 y 3), reparte la
   otra pareja (asiento 0) y el primero que sacó rey es mano. Sin señas. A 40 piedras, 3 juegos, 8 reyes por defecto.
 - "Derecha" = asiento siguiente; en pantalla el siguiente se dibuja a tu derecha (sentido antihorario).
 - Pruebas en local: `TAPETE_DEBUG_HAND=13` hace que la pocha empiece en esa mano (para ver subastas).
-- Tiempo por decisión: 10 s (25 s para "Siguiente mano"). Al acabarse, el servidor juega solo (`timerInfo`/`autoAct`
+- Tiempo por decisión: 10 s; 15 s para pedirse o pujar en la pocha (25 s para "Siguiente mano"). Al acabarse, el servidor juega solo (`timerInfo`/`autoAct`
   en cada motor): pocha pasa, pide 0 o tira la carta más baja; mus corta el mus, tira la peor carta, pasa o no quiere.
 - Mus: el primer envite es de mínimo 2 y para subir uno ajeno vale desde 1 (botones Envido/Subo con +1 y +5).
-- Cartas: dibujo propio en SVG (public/cards.js) con estilo de baraja española. No usar las ilustraciones de Fournier
-  (tienen derechos). Música y sonidos generados con Web Audio (public/sounds.js), sin archivos de audio.
+- Cartas: "Baraja española completa" de Basquetteur (Wikimedia Commons, CC BY-SA 3.0), elegida por el usuario. Hay que
+  mantener el crédito (pie del menú e `img/LICENCIA.txt`). No usar las ilustraciones de Fournier (tienen derechos).
+  Música y sonidos generados con Web Audio (public/sounds.js), sin archivos de audio.
 - Mesa: en el centro solo el lance/ronda coloreado (mus) o el triunfo y la baza (pocha). Sin monedas ni amarracos.

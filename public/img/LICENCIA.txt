@@ -1,0 +1,11 @@
+baraja.webp
+
+Obra original: "Baraja española completa.png", de Basquetteur (18 de mayo de 2014).
+https://commons.wikimedia.org/wiki/File:Baraja_espa%C3%B1ola_completa.png
+Basada en trabajos de Germarquezm, el Taller gráfico de Wikipedia y GnuBond.
+
+Licencia: Creative Commons Atribución-CompartirIgual 3.0 (CC BY-SA 3.0)
+https://creativecommons.org/licenses/by-sa/3.0/deed.es
+
+Cambios: se han quitado los ochos, los nueves, la carta en blanco y el reverso; se ha recortado
+el borde de cada carta y se ha convertido a WebP. Esta versión se distribuye con la misma licencia.

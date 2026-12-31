@@ -3,7 +3,7 @@
 // No hacen trampas: deciden solo con lo que vería una persona sentada en su sitio (infoFor):
 // su mano, las cartas ya jugadas, el triunfo, lo que se ha pedido cada uno y las bazas que lleva.
 //
-// - fácil:   se pide a ojo (ases y triunfos altos), no recuerda lo jugado y a veces se despista.
+// - fácil:   se pide a ojo (ases, treses y triunfos altos), no recuerda lo jugado y a veces se despista.
 // - medio:   valora la mano carta a carta (tabla pocha-pesos.json), cuenta las cartas que han salido y
 //            juega con criterio: gana barato si necesita bazas y se quita las cartas altas si no.
 // - difícil: imagina muchos repartos posibles que encajen con lo visto (quién ha fallado a qué, quién no
@@ -15,8 +15,8 @@ const { SUITS } = require('./cards');
 const WEIGHTS = require('./pocha-pesos.json');
 
 const LEVELS = ['facil', 'medio', 'dificil'];
-const POW = { 1: 9, 12: 8, 11: 7, 10: 6, 7: 5, 6: 4, 5: 3, 4: 2, 3: 1, 2: 0 };
-const RANK_OF = [2, 3, 4, 5, 6, 7, 10, 11, 12, 1];
+const POW = { 1: 9, 3: 8, 12: 7, 11: 6, 10: 5, 7: 4, 6: 3, 5: 2, 4: 1, 2: 0 };
+const RANK_OF = [2, 4, 5, 6, 7, 10, 11, 12, 3, 1];
 const ALL = 1023;
 const POPCOUNT = new Uint8Array(1024);
 for (let i = 1; i < 1024; i++) POPCOUNT[i] = POPCOUNT[i >> 1] + (i & 1);
@@ -374,13 +374,13 @@ class Thinker {
     const I = this.info;
     const H = this.handMasks();
     const bySize = [0, 1, 2, 3].sort((a, b) => POPCOUNT[H[b]] - POPCOUNT[H[a]]);
-    // A ojo: cada as, cada rey con cartas cortas y los triunfos de sota para arriba
+    // A ojo: ases, treses y los triunfos de sota para arriba
     const rough = (T) => {
       let e = 0;
       for (const c of I.hand) {
         const s = (c / 10) | 0;
         const p = c % 10;
-        if (s === T) e += p >= 6 ? 1 : 0.6;
+        if (s === T) e += p >= 5 ? 1 : 0.6;
         else if (p === 9) e += 0.8;
         else if (p === 8) e += 0.4;
       }

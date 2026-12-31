@@ -157,7 +157,29 @@
   socket.on('disconnect', () => { if (loggedIn) $('#conn').classList.remove('hidden'); });
   socket.on('connect_error', () => { if (loggedIn) $('#conn').classList.remove('hidden'); });
   socket.on('lobby', (l) => { lobby = l; if (screen === 'menu') renderMenu(); });
+  socket.on('notice', ({ text }) => toast(text, 5000));
   socket.on('kicked', () => { room = null; toast('El anfitrión te ha sacado de la sala'); show('menu'); });
+  // Última carta tirada: vuela desde quien la juega (la mía, desde el sitio que ocupaba en la mano)
+  const THROW_MS = 220;
+  let thrown = null; // { id, seat, start }
+  let thrownFrom = null; // posición de mi carta al tocarla
+  function animateThrow(el, seat) {
+    const age = Date.now() - thrown.start;
+    requestAnimationFrame(() => {
+      const to = el.getBoundingClientRect();
+      const seatDiv = $(`#seats .seat[data-seat="${seat}"]`);
+      let from = seatDiv && seatDiv.getBoundingClientRect();
+      if (seat === room.mySeat) from = thrownFrom || $('#my-hand').getBoundingClientRect();
+      if (!from) return;
+      const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+      el.style.setProperty('--dx', `${dx}px`);
+      el.style.setProperty('--dy', `${from.top + from.height / 2 - (to.top + to.height / 2)}px`);
+      el.style.setProperty('--rot', `${dx > 0 ? 25 : -25}deg`);
+      el.style.animationDelay = `${-age}ms`;
+      el.classList.add('throw');
+    });
+  }
+
   // Sonidos según lo que cambia en la mesa
   function soundsFor(prev, r) {
     const a = prev && prev.view;
@@ -165,7 +187,11 @@
     if (!b || !a || prev.id !== r.id) return;
     const me = r.mySeat;
     if (b.turn === me && a.turn !== me && !['draw'].includes(b.phase)) Sound.play('turn');
-    if (b.game === 'pocha' && (b.trick || []).length > (a.trick || []).length) Sound.play('card');
+    if (b.game === 'pocha' && (b.trick || []).length > (a.trick || []).length) {
+      const t = b.trick[b.trick.length - 1];
+      thrown = { id: t.card.id, seat: t.seat, start: Date.now() };
+      Sound.play('throw');
+    }
     if (b.game === 'mus') {
       (b.said || []).forEach((s, i) => {
         if (!s || s === (a.said || [])[i]) return;
@@ -218,6 +244,7 @@
     }
     const inGame = room && room.mySeat >= 0 && room.status !== 'waiting';
     $('#rejoin-banner').classList.toggle('hidden', !inGame);
+    $('#btn-abandon-menu').classList.toggle('hidden', !canAbandon());
   }
 
   function drawArt() {
@@ -360,6 +387,21 @@
     room = null;
     show('menu');
   };
+  const canAbandon = () => !!room && room.mySeat >= 0 && room.status === 'playing' && room.game === 'pocha';
+  const canPause = () => canAbandon() && room.humans === 1;
+  async function abandon() {
+    const msg = room.humans === 1
+      ? '¿Abandonar? Eres la única persona de la mesa, así que la partida se acaba.'
+      : '¿Abandonar? Un bot difícil seguirá con tus puntos y no podrás volver a esta partida. Con un bot en la mesa, no contará para las estadísticas.';
+    if (!confirm(msg)) return;
+    const res = await emit('abandon');
+    if (!res.ok) return;
+    room = null;
+    show('menu');
+  }
+  $('#btn-abandon').onclick = abandon;
+  $('#btn-abandon-menu').onclick = abandon;
+  $('#btn-pause').onclick = () => emit('pause', { paused: !room.paused });
   const isWide = () => window.innerWidth >= 1100;
   $('#btn-chat').onclick = () => {
     if (isWide()) chatClosed = !chatClosed;
@@ -398,7 +440,9 @@
   function renderRoom() {
     if (!room) return;
     const v = room.view;
-    const statusTxt = room.status === 'waiting' ? 'Esperando jugadores' : room.status === 'finished' ? 'Partida terminada' : 'En juego';
+    $('#btn-pause').classList.toggle('hidden', !canPause() || room.paused);
+    $('#btn-abandon').classList.toggle('hidden', !canAbandon());
+    const statusTxt = room.paused ? 'En pausa' : room.status === 'waiting' ? 'Esperando jugadores' : room.status === 'finished' ? 'Partida terminada' : 'En juego';
     $('#room-title').innerHTML = `${esc(room.gameName)} · Sala ${esc(room.id)}<small>${statusTxt}</small>`;
     renderChat();
     if (!$('#score-panel').classList.contains('hidden')) renderScorePanel();
@@ -440,7 +484,7 @@
       if (extra.count > 6) el.querySelector('.tags').insertAdjacentHTML('beforeend', `<span class="tag-chip dark">${extra.count} cartas</span>`);
     }
     if (p && !p.connected) el.querySelector('.tags').insertAdjacentHTML('beforeend', '<span class="tag-chip dark">desconectado</span>');
-    if (timerState && timerState.total <= 10000 && timerState.seats.includes(seat)) {
+    if (timerState && timerState.total <= TURN_MAX && timerState.seats.includes(seat)) {
       el.querySelector('.who').insertAdjacentHTML('afterend', timerBar());
     }
     const said = p && chatBubbleFor(p.id);
@@ -539,6 +583,7 @@
   }
 
   // ----- cuenta atrás -----
+  const TURN_MAX = 15000; // los tiempos más largos son para pasar de mano, no para un turno
   let timerState = null; // { seats, deadline, total }
   const timerBar = () => '<div class="tbar"><div class="tfill"></div></div>';
   function updateTimers() {
@@ -553,7 +598,7 @@
     });
     $$('.tsec').forEach((e) => { e.textContent = `${secs}s`; });
     $$('.my-timer').forEach((e) => e.classList.toggle('danger', secs <= 3));
-    const mine = room && timerState.seats.includes(room.mySeat) && timerState.total <= 10000;
+    const mine = room && timerState.seats.includes(room.mySeat) && timerState.total <= TURN_MAX;
     if (mine && secs <= 3 && secs > 0 && secs !== updateTimers.lastTick) {
       updateTimers.lastTick = secs;
       Sound.play('tick');
@@ -569,7 +614,7 @@
       ${extra.bubble ? `<span class="bubble${extra.hot ? ' hot' : ''}">${esc(extra.bubble)}</span>` : ''}`;
     const said = chatBubbleFor(p.id);
     if (said) row.appendChild(h('span', 'chat-bubble', esc(said)));
-    if (timerState && timerState.seats.includes(room.mySeat) && timerState.total <= 10000) {
+    if (timerState && timerState.seats.includes(room.mySeat) && timerState.total <= TURN_MAX) {
       const wrap = h('div', 'my-row');
       wrap.appendChild(row);
       wrap.appendChild(h('div', 'my-timer', `${timerBar()}<span class="tsec"></span>`));
@@ -734,6 +779,7 @@
       e.style.left = x + '%';
       e.style.top = y + '%';
       ta.appendChild(e);
+      if (thrown && thrown.id === t.card.id && Date.now() - thrown.start < THROW_MS) animateThrow(e, t.seat);
     });
     c.appendChild(ta);
 
@@ -806,7 +852,7 @@
       const legal = v.legal.includes(card.id);
       const cls = myTurnPlay ? (legal ? 'playable' : 'dim') : '';
       const e = card.hidden ? Cards.back(cls) : Cards.face(card, cls);
-      if (myTurnPlay && legal) e.onclick = () => emit('action', { type: 'play', card: card.id });
+      if (myTurnPlay && legal) e.onclick = () => { thrownFrom = e.getBoundingClientRect(); emit('action', { type: 'play', card: card.id }); };
       hand.appendChild(e);
     });
     requestAnimationFrame(() => fitHand(hand, v.myHand.length));
@@ -929,13 +975,17 @@
       : `<button class="btn primary" id="btn-ready">${label} <span class="tsec"></span></button>`);
     const hideBtn = '<button class="btn light" id="btn-hide-ov">Ver la mesa</button>';
 
-    if (v.phase === 'finished') {
+    if (room.paused) {
+      html = `<div class="dialog"><h2>Partida en pausa</h2>
+        <p class="muted">Los bots te esperan. Al seguir, el tiempo del turno empieza de nuevo.</p>
+        <div class="row"><button class="btn primary" id="btn-resume">Seguir jugando</button></div></div>`;
+    } else if (v.phase === 'finished') {
       html = finishedHtml(v);
     } else if (v.game === 'pocha' && v.phase === 'handEnd') {
       const last = v.history[v.history.length - 1];
       html = `<div class="dialog"><h2>Fin de la mano ${v.history.length} (${handLabel(last.type, last.cards)}${last.type === 'subasta' ? ` de ${esc(pname(last.auctionWinner))}` : ''})</h2>
         <table class="stat-table"><thead><tr><th>Jugador</th><th>Pidió</th><th>Hizo</th><th>Puntos</th><th>Total</th></tr></thead><tbody>
-        ${room.players.map((p, s) => `<tr><td class="name">${avatarHtml(p.avatar, 'sm')}${esc(p.name)}</td><td>${last.bids[s]}</td><td>${last.tricks[s]}</td>
+        ${room.players.map((p, s) => ({ p, s })).sort((a, b) => last.totals[b.s] - last.totals[a.s]).map(({ p, s }) => `<tr><td class="name">${avatarHtml(p.avatar, 'sm')}${esc(p.name)}</td><td>${last.bids[s]}</td><td>${last.tricks[s]}</td>
           <td style="color:${last.points[s] >= 0 ? '#2b8a3e' : '#c0392b'};font-weight:700">${last.points[s] > 0 ? '+' : ''}${last.points[s]}</td><td><b>${last.totals[s]}</b></td></tr>`).join('')}
         </tbody></table>
         <div class="row">${readyBtn('Siguiente mano')} ${hideBtn}</div></div>`;
@@ -959,7 +1009,7 @@
         <div class="row">${readyBtn(v.matchWinner !== null ? 'Ver resultado' : 'Siguiente mano')} ${hideBtn}</div></div>`;
     }
 
-    const key = v.phase + ':' + (v.handNumber || v.roundNumber);
+    const key = (room.paused ? 'pausa:' : '') + v.phase + ':' + (v.handNumber || v.roundNumber);
     if (!html || overlayHiddenFor === key) {
       ov.classList.add('hidden');
       if (html && overlayHiddenFor === key) {
@@ -975,6 +1025,8 @@
       const s = Number(el.dataset.seat);
       (v.hands[s] || []).forEach((c) => el.appendChild(Cards.face(c)));
     });
+    const res = $('#btn-resume');
+    if (res) res.onclick = () => emit('pause', { paused: false });
     const rb = $('#btn-ready');
     if (rb) rb.onclick = () => emit('action', { type: 'ready' });
     const hb = $('#btn-hide-ov');
@@ -1039,7 +1091,7 @@
   document.addEventListener('pointerdown', (e) => {
     Sound.unlock();
     if (e.target.closest('.btn, .avatar-opt, .color-opt, .known-opt, .tab, .me.clickable')) Sound.play('click');
-    else if (e.target.closest('.hand .card.playable')) Sound.play('card');
+    else if (e.target.closest('.hand .card.playable') && room && room.game === 'mus') Sound.play('card');
   }, true);
   // Mantener despierto el servidor gratuito mientras alguien tenga la web abierta
   setInterval(() => { fetch('/ping').catch(() => {}); }, 4 * 60 * 1000);

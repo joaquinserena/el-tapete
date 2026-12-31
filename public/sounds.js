@@ -117,6 +117,8 @@
   const SFX = {
     click(t) { tone(1500, t, 0.05, 0.12, 'triangle'); noise(t, 0.03, 0.15, 3000, 2); },
     card(t) { noise(t, 0.09, 0.5, 2200, 0.8); tone(220, t, 0.06, 0.06, 'triangle'); },
+    // Carta tirada a la mesa: roce por el aire y golpe seco en el tapete
+    throw(t) { noise(t, 0.13, 0.3, 4200, 0.7); noise(t + 0.13, 0.07, 0.75, 900, 0.8); tone(150, t + 0.13, 0.09, 0.35, 'sine', sfxBus, 70); },
     king(t) { SFX.card(t); [72, 76, 79].forEach((n, i) => tone(N(n), t + 0.08 + i * 0.07, 0.35, 0.12, 'triangle')); },
     chip(t) { tone(2100, t, 0.08, 0.14); tone(2600, t + 0.06, 0.1, 0.12); },
     turn(t) { tone(N(76), t, 0.25, 0.14, 'triangle'); tone(N(81), t + 0.12, 0.35, 0.14, 'triangle'); },

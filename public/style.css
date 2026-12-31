@@ -148,6 +148,8 @@ input:focus { border-color: var(--gold); }
 .join-code { display: flex; gap: 8px; max-width: 360px; margin: 26px auto 0; }
 .join-code input { text-transform: uppercase; border-color: #ccc; }
 .join-code .btn { white-space: nowrap; background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.credits { text-align: center; font-size: .75rem; color: #777; margin: 26px 0 0; }
+.credits a { color: inherit; }
 .banner { max-width: 600px; margin: 14px auto 0; padding: 10px 14px; background: #fff7d6; border: 2px solid var(--gold); border-radius: 8px; text-align: center; }
 
 /* ---------- Estadísticas ---------- */
@@ -184,7 +186,7 @@ input:focus { border-color: var(--gold); }
   user-select: none;
 }
 .card.face { background: #fff; border: 1px solid #d8d8d8; overflow: hidden; }
-.card .cardsvg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.card .cardimg { position: absolute; inset: 0; background: #fff url(img/baraja.webp) 0 0 / 1000% 400% no-repeat; }
 .card.back {
   background: #b8322a;
   border: calc(var(--card-w) * .06) solid #fff;
@@ -295,6 +297,13 @@ input:focus { border-color: var(--gold); }
 .bid-buttons { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 92vw; }
 .bid-buttons .btn { min-width: 42px; }
 
+/* Carta que se tira a la mesa: sale de quien la juega y cae girando */
+.trick-area .card.throw { animation: throw .22s cubic-bezier(.15,.7,.35,1) backwards; transition: none; z-index: 5; }
+@keyframes throw {
+  from { transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(1.25) rotate(var(--rot, 20deg)); }
+  80% { transform: translate(-50%, -50%) scale(1.08) rotate(0deg); }
+  to { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+}
 /* Cartas que vuelan desde el centro (reparto y sorteo) */
 .fly { animation: fly .32s cubic-bezier(.2,.7,.3,1) backwards; }
 @keyframes fly {
@@ -424,6 +433,7 @@ body.chat-docked #chat-panel [data-close] { display: none; }
   .pos-top .who, .pos-top-left .who, .pos-top-right .who { flex-direction: row; padding: 3px 10px 3px 3px; border-radius: 30px; }
   .brand { display: none; }
   .table-head .btn { white-space: nowrap; padding: 5px 8px; }
+  .wide-only { display: none; }
   .table-head .room-title { display: none; }
   .table-head-right { gap: 4px; }
   .info { top: 54px; gap: 4px; }
@@ -432,6 +442,7 @@ body.chat-docked #chat-panel [data-close] { display: none; }
   .pos-top-left { left: 25%; top: calc(120px + 4vh); }
   .pos-top-right { left: 75%; top: calc(120px + 4vh); }
   .seat { min-width: 70px; }
+  .pos-left .tags, .pos-right .tags { max-width: 92px; }
   .seat .nm { max-width: 70px; font-size: .8rem; }
   .avatar { width: 36px; height: 36px; font-size: 1.2rem; }
   .brand { font-size: 1.1rem; bottom: 4px; }

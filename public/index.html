@@ -43,6 +43,7 @@
       </header>
       <div id="rejoin-banner" class="banner hidden">
         Tienes una partida en curso. <button class="btn primary" id="btn-rejoin">Volver a la mesa</button>
+        <button class="btn light" id="btn-abandon-menu">Abandonar</button>
       </div>
       <h2 class="menu-title">¿A qué jugamos?</h2>
       <div class="game-cards">
@@ -66,6 +67,7 @@
         <button class="btn ghost" id="btn-code">Entrar con código</button>
       </div>
       <p id="menu-error" class="error"></p>
+      <p class="credits">Cartas: <a href="https://commons.wikimedia.org/wiki/File:Baraja_espa%C3%B1ola_completa.png" target="_blank" rel="noopener">Baraja española completa</a>, de Basquetteur, recortadas · <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.es" target="_blank" rel="noopener">CC BY-SA 3.0</a></p>
     </section>
 
     <!-- Estadísticas -->
@@ -90,10 +92,12 @@
           <button class="btn ghost small" id="btn-leave">← Menú</button>
           <div id="room-title" class="room-title"></div>
           <div class="table-head-right">
+            <button class="btn ghost small hidden" id="btn-pause" title="Pausar la partida">⏸<span class="wide-only"> Pausa</span></button>
+            <button class="btn ghost small hidden" id="btn-abandon" title="Abandonar la partida">🏳️<span class="wide-only"> Abandonar</span></button>
             <button class="btn ghost small snd-music" title="Música">🎵</button>
             <button class="btn ghost small snd-sfx" title="Sonidos">🔊</button>
             <button class="btn ghost small" id="btn-score" title="Marcador">📋</button>
-            <button class="btn ghost small" id="btn-chat" title="Chat">💬 Chat<span id="chat-badge" class="badge hidden"></span></button>
+            <button class="btn ghost small" id="btn-chat" title="Chat">💬<span class="wide-only"> Chat</span><span id="chat-badge" class="badge hidden"></span></button>
           </div>
         </div>
         <div id="seats"></div>

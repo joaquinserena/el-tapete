@@ -76,10 +76,13 @@ function fillBots(room) {
   // Un bot no puede llamarse como alguien de la mesa
   const names = new Set(humansOf(room).map((p) => key(p.name)));
   room.players = room.players.filter((p) => !p.bot || !names.has(key(p.name)));
-  while (room.players.length < size) {
-    const free = BOTS.find((b) => !room.players.some((p) => key(p.name) === key(b.name)));
-    room.players.push({ id: `bot-${crypto.randomUUID()}`, bot: true, ...free });
-  }
+  while (room.players.length < size) room.players.push(newBot(room, room.settings.nivel));
+}
+
+function newBot(room, nivel) {
+  const key = (n) => n.trim().toLowerCase();
+  const free = BOTS.find((b) => !room.players.some((p) => key(p.name) === key(b.name)));
+  return { id: `bot-${crypto.randomUUID()}`, bot: true, nivel, ...free };
 }
 
 const isConnected = (pid) => (sessions.get(pid)?.sockets.size || 0) > 0;
@@ -96,6 +99,7 @@ function roomView(room, pid) {
     humans: humansOf(room).length,
     hostId: room.hostId,
     status: room.status,
+    paused: !!room.paused,
     settings: room.settings,
     players: room.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, bot: !!p.bot, connected: !!p.bot || isConnected(p.id) })),
     mySeat: seat,
@@ -193,6 +197,7 @@ function joinRoom(pid, room) {
 function afterAction(room) {
   const eng = room.engine;
   if (!eng) return;
+  if (room.paused) { broadcastRoom(room); return; }
   // Si no queda nadie conectado en la mesa, la partida espera (hello la reanuda al volver)
   if (room.status === 'playing' && !eng.isFinished()
     && !room.players.some((p) => isConnected(p.id) && sessions.get(p.id).roomId === room.id)) {
@@ -233,7 +238,7 @@ function scheduleBot(room) {
   const work = () => {
     if (room.botKey !== key || room.engine !== eng) return;
     try {
-      thinker ||= new Thinker(infoFor(eng, seat), room.settings.nivel);
+      thinker ||= new Thinker(infoFor(eng, seat), room.players[seat].nivel);
       if (!thinker.done && Date.now() - start < pace) {
         thinker.step(8);
         room.botTimer = setTimeout(work, 15);
@@ -452,6 +457,7 @@ io.on('connection', (socket) => {
       if (!LEVELS.includes(nivel)) throw new Error('Nivel no válido');
       if (size < humansOf(room).length) throw new Error(`Ya sois ${humansOf(room).length} en la mesa`);
       room.settings = { size, nivel };
+      for (const p of room.players) if (p.bot) p.nivel = nivel;
       fillBots(room);
     } else {
       room.settings = { ...room.settings, ...settings };
@@ -502,6 +508,7 @@ io.on('connection', (socket) => {
     // Solo para pruebas en local: empezar la pocha en una mano concreta
     if (room.game === 'pocha' && process.env.TAPETE_DEBUG_HAND) room.engine.handIndex = Number(process.env.TAPETE_DEBUG_HAND);
     room.status = 'playing';
+    room.paused = false;
     room.lastSummary = null;
     systemMsg(room, '¡Empieza la partida!');
     broadcastLobby();
@@ -513,6 +520,7 @@ io.on('connection', (socket) => {
     if (room.status !== 'playing') throw new Error('No hay partida en curso');
     stopTimers(room);
     room.engine = null;
+    room.paused = false;
     room.status = 'waiting';
     systemMsg(room, 'El anfitrión ha cancelado la partida (no cuenta para las estadísticas)');
     // Quien ya no está, sale de la sala
@@ -520,6 +528,45 @@ io.on('connection', (socket) => {
     if (!room.players.some((p) => p.id === room.hostId)) room.hostId = room.players[0]?.id || null;
     fillBots(room);
     broadcastRoom(room);
+    broadcastLobby();
+  }));
+
+  // Pausa: solo si los demás son todos bots
+  socket.on('pause', wrap(({ paused }) => {
+    const room = roomOf();
+    if (!room || room.status !== 'playing') throw new Error('No hay partida en curso');
+    if (!room.players.some((p) => p.bot) || humansOf(room).length !== 1) throw new Error('Solo se puede pausar si los demás son bots');
+    room.paused = !!paused;
+    if (room.paused) stopTimers(room);
+    afterAction(room);
+  }));
+
+  // Abandonar: un bot difícil sigue con sus puntos; si no queda nadie más, la partida se acaba
+  socket.on('abandon', wrap(() => {
+    const room = roomOf();
+    const pid = pidOf();
+    if (!room || room.status !== 'playing') throw new Error('No hay partida en curso');
+    if (room.game !== 'pocha') throw new Error('En el mus no hay bots: no se puede abandonar a medias');
+    const seat = seatOf(room, pid);
+    if (seat < 0) throw new Error('No estás sentado en esta mesa');
+    const { name } = room.players[seat];
+    sessionOf().roomId = null;
+    if (humansOf(room).length === 1) {
+      stopTimers(room);
+      rooms.delete(room.id);
+      broadcastLobby();
+      return;
+    }
+    const bot = newBot(room, 'dificil');
+    room.players[seat] = bot;
+    room.engine.players[seat] = { id: bot.id, name: bot.name };
+    const humans = humansOf(room);
+    if (room.hostId === pid) room.hostId = (humans.find((p) => isConnected(p.id)) || humans[0]).id;
+    const text = `${name} ha abandonado. Sigue ${bot.name}, un bot difícil, con sus puntos`;
+    systemMsg(room, text);
+    for (const p of humans) emitTo(p.id, 'notice', { text });
+    room.actionCount = (room.actionCount || 0) + 1; // si era su turno, que piense el bot
+    afterAction(room);
     broadcastLobby();
   }));
 
@@ -539,6 +586,7 @@ io.on('connection', (socket) => {
     if (!room || !room.engine || room.status !== 'playing') throw new Error('No hay partida en curso');
     const seat = seatOf(room, pidOf());
     if (seat < 0) throw new Error('No estás sentado en esta mesa');
+    if (room.paused) throw new Error('La partida está en pausa');
     room.engine.act(seat, a);
     room.actionCount = (room.actionCount || 0) + 1;
     afterAction(room);
